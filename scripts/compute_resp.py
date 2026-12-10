@@ -60,6 +60,11 @@ import generate_json as gj
 import last_checked
 from facts import MAX_COMMENT_WORDS, NBSP, Facts, fmt_num, fmt_pct, plural_cs
 
+# Týdenní přehled je obsáhlejší (ILI, ARI, laboratoř, covid, nemocnice): limit jako u LLM komentáře
+# tohoto bloku (benchmarking_llm/bloky/pravidla.yaml, resp_overview: 95). Celé upozornění na předběžná
+# laboratorní data se pak vejde bez vypadnutí nepovinných vět (posouzení naslepo 12/2026).
+OVERVIEW_MAX_WORDS = 95
+
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(os.environ.get("DATA_DIR", str(ROOT / "data")))
 OUTPUT_DIR = Path(os.environ.get("OUTPUT_DIR", str(ROOT / "site" / "static" / "data" / "charts")))
@@ -258,9 +263,10 @@ def _holiday_fact(f: Facts, week: str, kind: str | None, week_name: str):
            "a hodnoty bývají nižší bez ohledu na skutečnou nemocnost.",
            "The week of {" + week_name + "} included {holiday_kind}; fewer illnesses are reported in such "
            "weeks and values tend to be lower regardless of the actual illness level.", required=True)
-    f.say("Byl to sváteční týden ({holiday_kind}), kdy se hlásí méně.",
-          "It was a holiday week ({holiday_kind}), when fewer illnesses are reported.",
-          ["caveat_holiday"])
+    f.say("Byl to sváteční týden ({holiday_kind}), kdy se hlásí méně a hodnoty bývají nižší bez ohledu "
+          "na skutečnou nemocnost.",
+          "It was a holiday week ({holiday_kind}), when fewer illnesses are reported and values tend to be "
+          "lower regardless of the actual illness level.", ["caveat_holiday"])
 
 
 # ── Načtení dat ──────────────────────────────────────────────────────────────
@@ -375,7 +381,7 @@ def build_overview(rates: pd.DataFrame, lab: pd.DataFrame, holidays: dict, mem: 
     # nemocnosti — stejné upozornění, jen obrácené.
     kind_prev = None if kind else holiday_kind(shift(wk_syn, -1), holidays)
 
-    f = WeekFacts()
+    f = WeekFacts(max_words=OVERVIEW_MAX_WORDS)
     f.week("wk_syn", wk_syn)
     tiles = []
 
@@ -523,8 +529,10 @@ def build_overview(rates: pd.DataFrame, lab: pd.DataFrame, holidays: dict, mem: 
                "systematicky vychýlen není.",
                "Laboratory figures for the week of {wk_lab} are provisional and still being completed. The "
                "share of positives is not systematically biased by this.", required=True)
-        f.say("Laboratorní údaje jsou předběžné.",
-              "The laboratory figures are provisional.", ["caveat_provisional"])
+        f.say("Laboratorní údaje jsou předběžné a ještě se doplňují; podíl pozitivních tím systematicky "
+              "vychýlen není.",
+              "The laboratory figures are provisional and still being completed; the share of positives is "
+              "not systematically biased by this.", ["caveat_provisional"])
 
     if covid is not None and len(covid):
         wk = covid.index[-1]
@@ -856,9 +864,10 @@ def build_types(lab: pd.DataFrame) -> dict | None:
            "všem nemocným.",
            "The subtype is determined for only some specimens and they are not selected at random, so the "
            "shares need not reflect all patients.", required=True)
-    f.say("Subtyp se určuje jen u části vzorků a jejich výběr není náhodný.",
-          "The subtype is determined for only some specimens, and they are not selected at random.",
-          ["caveat_subtyping"])
+    f.say("Subtyp se určuje jen u části vzorků a jejich výběr není náhodný; podíly proto nemusí odpovídat "
+          "všem nemocným.",
+          "The subtype is determined for only some specimens and they are not selected at random, so the "
+          "shares need not reflect all patients.", ["caveat_subtyping"])
     f.fact("source", "meta",
            "Zdroj: laboratorní hlášení ČR (ECDC ERVISS); součty a podíly počítá Pathogen Portal.",
            "Source: laboratory reports from Czechia (ECDC ERVISS); totals and shares are computed by "

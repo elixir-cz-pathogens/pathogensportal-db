@@ -194,17 +194,18 @@ def test_covid_bez_data_posledniho_dne_vynecha_posledni_tyden(ws):
     assert list(_covid(ws, None).index) == ["2026-W44", "2026-W45"]
 
 
-def test_prehled_ma_dlazdici_covidu_a_veta_se_vejde_jen_nekdy(ws):
+def test_prehled_ma_dlazdici_covidu_a_komentar_drzi_limit(ws):
     rates, lab = _overview_inputs(ws)
     covid = _covid(ws, "2026-11-12")
     out = cr.build_overview(rates, lab, {}, MEM, covid)
     tile = out["tiles"][-1]
     assert (tile["id"], tile["value"], tile["prev"], tile["change_pct"], tile["week"]) == ("covid", 560, 346, 61.8, "2026-W45")
     assert "Nově potvrzených případů covidu-19 bylo ve stejném týdnu 560." in out["comment"]["cs"]
-    # S upozorněním na týden po svátečním by komentář přetekl — nepovinná věta o covidu vypadne.
+    # S upozorněním na týden po svátečním je komentář delší; nepovinné věty se vypouštějí, dokud
+    # nepřetéká limit přehledu (OVERVIEW_MAX_WORDS). Dlaždice covidu zůstává vždy.
     hol = _holidays(ws, [(2026, 44, 1, 2.0), (2026, 45, 0, 0)])
     out = cr.build_overview(rates, lab, hol, MEM, covid)
-    assert "covid" not in out["comment"]["cs"] and len(out["comment"]["cs"].split()) <= cr.MAX_COMMENT_WORDS
+    assert len(out["comment"]["cs"].split()) <= cr.OVERVIEW_MAX_WORDS
     assert out["tiles"][-1]["id"] == "covid"            # dlaždice zůstává
 
 
@@ -372,14 +373,14 @@ def test_neznamy_subtyp_se_zapocte_podle_typu(ws, capsys):
 
 
 def test_komentare_drzi_delku_a_zakazana_slova(ws):
-    """Tvrdý limit 80 slov a slova, která do těchhle textů nepatří."""
+    """Tvrdý limit slov (přehled 95, ostatní 80) a slova, která do těchhle textů nepatří."""
     rates, lab = _overview_inputs(ws)
     hol = _holidays(ws, [(2026, 44, 1, 2.0), (2026, 45, 0, 0)])
     texts = [cr.build_overview(rates, lab, hol, MEM)["comment"]["cs"],
              cr.build_types(_types_lab(ws, (10, 40, 200, 5)))["comment"]["cs"],
              cr.build_age(_age_rates(ws, [2022, 2023, 2024, 2025]), {})["indicators"]["ari"]["comment"]["cs"]]
-    for t in texts:
-        assert len(t.split()) <= 80, t
+    for t, limit in zip(texts, (cr.OVERVIEW_MAX_WORDS, 80, 80)):
+        assert len(t.split()) <= limit, t
         assert not re.search(r"nakažen|nemocných|v populaci|vln[ay]\b|kmen|mutac|vakcín|očkov|doporuč|naštěstí|alarm", t.lower()), t
         assert not re.search(r"\bKT\b|\d{4}-W\d\d", t), t          # žádná čísla týdnů v textu pro čtenáře
 
