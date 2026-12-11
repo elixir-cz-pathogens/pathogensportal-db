@@ -182,14 +182,23 @@ def day_label(day: date, lang: str) -> str:
 
 def week_label(week: str, lang: str) -> str:
     """
-    '2026-W45' → '2.–8. listopadu' / '2–8 November'. Čtenář v kalendářních týdnech
-    nepřemýšlí; číslo týdne zůstává jen v datech (`week`). Ve větě se používá za
-    slovem „týden“: „v týdnu 2.–8. listopadu“, „the week of 2–8 November“.
+    '2026-W45' → '2.–8. listopadu (KT 45/26)' / '2–8 November (week 45/26)'. Čtenář v
+    kalendářních týdnech nepřemýšlí, proto napřed datum; číslo týdne v závorce propojí
+    text s popisky os grafu („KT 45/26“). Ve větě se používá za slovem „týden“:
+    „v týdnu 2.–8. listopadu (KT 45/26)“, „the week of 2–8 November (week 45/26)“.
     """
     start, end = monday(week), monday(week) + timedelta(days=6)
     if start.month == end.month:
-        return f"{start.day}.–{day_label(end, lang)}" if lang == "cs" else f"{start.day}–{day_label(end, lang)}"
-    return f"{day_label(start, lang)} – {day_label(end, lang)}"
+        days = f"{start.day}.–{day_label(end, lang)}" if lang == "cs" else f"{start.day}–{day_label(end, lang)}"
+    else:
+        days = f"{day_label(start, lang)} – {day_label(end, lang)}"
+    return f"{days} ({week_number(week, lang)})"
+
+
+def week_number(week: str, lang: str) -> str:
+    """'2026-W45' → 'KT 45/26' / 'week 45/26': číslo týdne v závorce za datem, jak ho uvádějí grafy."""
+    y, w = week.split("-W")
+    return f"KT {int(w):02d}/{y[2:]}" if lang == "cs" else f"week {int(w):02d}/{y[2:]}"
 
 
 def iso(day: date) -> str:

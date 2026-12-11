@@ -88,11 +88,11 @@ def test_cisla_se_formatuji_cesky_i_anglicky():
 
 def test_tyden_se_pise_datem_ne_cislem():
     """Čtenář v kalendářních týdnech nepřemýšlí: „2.–8. listopadu“, ne „KT 45/26“."""
-    assert cr.week_label("2026-W45", "cs") == "2.–8.\u00a0listopadu"
-    assert cr.week_label("2026-W45", "en") == "2–8\u00a0November"
+    assert cr.week_label("2026-W45", "cs") == "2.–8.\u00a0listopadu (KT 45/26)"
+    assert cr.week_label("2026-W45", "en") == "2–8\u00a0November (week 45/26)"
     # týden přes hranici měsíce i roku
-    assert cr.week_label("2026-W44", "cs") == "26.\u00a0října – 1.\u00a0listopadu"
-    assert cr.week_label("2026-W53", "en") == "28\u00a0December – 3\u00a0January"
+    assert cr.week_label("2026-W44", "cs") == "26.\u00a0října – 1.\u00a0listopadu (KT 44/26)"
+    assert cr.week_label("2026-W53", "en") == "28\u00a0December – 3\u00a0January (week 53/26)"
 
 
 def test_osa_sezony_ma_tyden_53_jen_kdyz_ho_rok_ma():
@@ -275,7 +275,7 @@ def test_nemocnice_s_novejsim_tydnem_nez_ili_ho_jmenuji(ws):
     assert out["tiles"][-1]["week"] == "2026-W46" and out["week"] == "2026-W45"
     # Věta je nepovinná (limit 80 slov), ale fakt i jeho týden v balíčku jsou vždy.
     values = out["facts"]["values"]
-    assert values["hosp_when"]["cs"] == "v týdnu 9.–15.\u00a0listopadu" and values["hosp_new"]["raw"] == 700
+    assert values["hosp_when"]["cs"] == "v týdnu 9.–15.\u00a0listopadu (KT 46/26)" and values["hosp_new"]["raw"] == 700
     assert len(out["comment"]["cs"].split()) <= cr.MAX_COMMENT_WORDS
 
 
@@ -382,7 +382,8 @@ def test_komentare_drzi_delku_a_zakazana_slova(ws):
     for t, limit in zip(texts, (cr.OVERVIEW_MAX_WORDS, 80, 80)):
         assert len(t.split()) <= limit, t
         assert not re.search(r"nakažen|nemocných|v populaci|vln[ay]\b|kmen|mutac|vakcín|očkov|doporuč|naštěstí|alarm", t.lower()), t
-        assert not re.search(r"\bKT\b|\d{4}-W\d\d", t), t          # žádná čísla týdnů v textu pro čtenáře
+        # číslo týdne jen v závorce za datem („2.–8. listopadu (KT 45/26)“), jinak ne
+        assert not re.search(r"\bKT\b|\d{4}-W\d\d", re.sub(r"\(KT \d\d/\d\d\)", "", t)), t
 
 
 def test_main_zapise_tri_soubory(ws, monkeypatch):
