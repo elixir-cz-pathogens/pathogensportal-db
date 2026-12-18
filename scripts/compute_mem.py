@@ -136,6 +136,12 @@ def load_series(indicator: str) -> pd.DataFrame:
 
     series["sezona"] = np.where(series["tyden"] >= 27, series["rok"], series["rok"] - 1)
     series = series.sort_values(["rok", "tyden"]).reset_index(drop=True)
+    twice = series[series.duplicated(["rok", "tyden"], keep=False)]
+    if not twice.empty:
+        weeks = sorted({f"{r}-W{t:02d}" for r, t in zip(twice["rok"], twice["tyden"])})
+        raise ValueError(f"{indicator}: {len(weeks)} týdnů je v řadě víckrát "
+                         f"({', '.join(weeks[:3])}{', …' if len(weeks) > 3 else ''}) — "
+                         "zdvojené řádky ve zdroji (WHO FluID nebo ERVISS), opravit u scraperu")
     # ERVISS dává jen míru. Počet případů (váha pro trend) se u těch týdnů dopočítá
     # z poslední známé pokryté populace — ta se týden od týdne mění o promile.
     series["populace"] = series["populace"].ffill()

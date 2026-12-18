@@ -27,6 +27,8 @@ from pathlib import Path
 import pandas as pd
 import requests
 
+from .ecdc_erviss import LAB_KEYS, drop_duplicate_rows, previous_snapshot
+
 TREE_URL = ("https://api.github.com/repos/EU-ECDC/Respiratory_viruses_weekly_data"
             "/git/trees/main?recursive=1")
 RAW_URL = "https://raw.githubusercontent.com/EU-ECDC/Respiratory_viruses_weekly_data/main/"
@@ -42,6 +44,9 @@ FRESH_DAYS = 6
 # První naplnění je ~1 GB (129 souborů po ≤10 MB). Po dávkách, ať jeden běh
 # pipeline netrvá desítky minut; zbytek doběhne v dalších hodinových bězích.
 MAX_PER_RUN = 40
+# Tolik posledních uložených snapshotů se při každém běhu zkontroluje na zdvojené
+# řádky (ECDC 18. 12. 2026 vydalo soubor s každým řádkem dvakrát) a případně opraví.
+REPAIR_LAST = 4
 
 
 def local_snapshots(dest: Path) -> dict[str, Path]:
@@ -74,10 +79,26 @@ def fetch_cz(snapshot: str) -> pd.DataFrame:
     return df.loc[df["countryname"] == COUNTRY, sorted(REQUIRED)]
 
 
+def clean(df: pd.DataFrame, dest: Path, snapshot: str) -> pd.DataFrame:
+    """Zdvojené řádky pryč, u rozporu platí hodnota, která není v předchozím vydání."""
+    if df.empty:
+        return df
+    prev = previous_snapshot(dest, df["yearweek"].max())
+    return drop_duplicate_rows(df, LAB_KEYS, prev, f"snapshot {snapshot}")
+
+
+def repair(dest: Path, have: dict[str, Path]) -> None:
+    for snap in sorted(have)[-REPAIR_LAST:]:
+        df = pd.read_csv(have[snap])
+        if df[LAB_KEYS].fillna("").duplicated().any():
+            clean(df, dest, snap).to_csv(have[snap], index=False, compression="gzip")
+
+
 def download(output_dir: Path, today: date | None = None) -> list[str]:
     dest = output_dir / "erviss_snapshots"
     dest.mkdir(parents=True, exist_ok=True)
     have = local_snapshots(dest)
+    repair(dest, have)
     today = today or date.today()
 
     if have and date.fromisoformat(max(have)) > today - timedelta(days=FRESH_DAYS):
@@ -86,7 +107,7 @@ def download(output_dir: Path, today: date | None = None) -> list[str]:
 
     todo = [d for d in remote_snapshots() if d not in have]
     for snap in todo[:MAX_PER_RUN]:
-        fetch_cz(snap).to_csv(dest / f"{snap}_{KIND}.csv.gz", index=False, compression="gzip")
+        clean(fetch_cz(snap), dest, snap).to_csv(dest / f"{snap}_{KIND}.csv.gz", index=False, compression="gzip")
     left = max(len(todo) - MAX_PER_RUN, 0)
     print(f"  [erviss_snapshots] staženo {min(len(todo), MAX_PER_RUN)}, celkem "
           f"{len(have) + min(len(todo), MAX_PER_RUN)}" + (f", zbývá {left}" if left else ""))
