@@ -31,6 +31,67 @@ MAX_AGE_DAYS = 45
 
 INDICATORS = {"ILIconsultationrate": "ILI", "ARIconsultationrate": "ARI"}
 
+# Řádek ERVISS je jednoznačně určen těmito sloupci (po filtru na ČR).
+RATE_KEYS = ["yearweek", "indicator", "age"]
+LAB_KEYS = ["yearweek", "pathogen", "pathogentype", "pathogensubtype", "indicator", "age"]
+
+
+def _week(yearweek: str) -> tuple[int, int]:
+    return int(yearweek[:4]), int(yearweek[6:])
+
+
+def previous_snapshot(snap_dir: Path, newest_week: str) -> pd.DataFrame | None:
+    """
+    Předchozí vydání ERVISS: nejnovější lokální snapshot non-sentinel dat
+    (ecdc_erviss_snapshots.py), jehož poslední týden je starší než `newest_week`.
+    Podle obsahu, ne podle data souboru — snapshot ze dne běhu už může být
+    totéž vydání jako zpracovávaný soubor.
+    """
+    for path in sorted(snap_dir.glob("*_nonSentinelTestsDetections.csv.gz"), reverse=True):
+        df = pd.read_csv(path)
+        if not df.empty and _week(df["yearweek"].max()) < _week(newest_week):
+            return df
+    return None
+
+
+def drop_duplicate_rows(df: pd.DataFrame, keys: list[str], previous: pd.DataFrame | None,
+                        label: str) -> pd.DataFrame:
+    """
+    ECDC 18. 12. 2026 vydalo soubory, kde je každý řádek dvakrát: v týdnech,
+    které se od minulého vydání změnily, jednou s novou a jednou se starou
+    hodnotou (u ČR např. testy SARS-CoV-2 za 2026-W49: 1612 a 1180). Přesné
+    duplicity se zahodí. Kde se kopie liší, platí ta, která NENÍ v předchozím
+    vydání (`previous`) — stará hodnota je ta, kterou už známe. Kde to takhle
+    rozhodnout nejde, chyba: raději žádná data než sečtená nebo náhodně vybraná.
+    """
+    n0 = len(df)
+    df = df.drop_duplicates(subset=[*keys, "value"])
+    k = df[keys].fillna("")
+    dup = k.duplicated(keep=False)
+    if not dup.any():
+        if len(df) < n0:
+            print(f"  [ecdc_erviss] {label}: {n0 - len(df):,} zdvojených řádků zahozeno")
+        return df
+
+    n_keys = k[dup].drop_duplicates().shape[0]
+    if previous is None:
+        raise ValueError(f"{label}: {n_keys} položek má v souboru dvě různé hodnoty "
+                         "a předchozí vydání není k dispozici — nelze poznat, která platí")
+    prev = previous[keys + ["value"]].copy()
+    prev[keys] = prev[keys].fillna("")
+    if prev.duplicated(subset=keys).any():
+        raise ValueError(f"{label}: předchozí vydání má samo zdvojené položky")
+
+    old = k[dup].merge(prev.rename(columns={"value": "_old"}), on=keys, how="left")["_old"]
+    is_old = df.loc[dup, "value"].astype(float).to_numpy() == old.astype(float).to_numpy()
+    new = df[dup][~is_old]
+    if len(new) != n_keys or new[keys].fillna("").duplicated().any():
+        raise ValueError(f"{label}: {n_keys} položek má dvě různé hodnoty a podle "
+                         "předchozího vydání nejde určit, která je nová")
+    print(f"  [ecdc_erviss] {label}: {n0 - len(df):,} zdvojených řádků zahozeno, "
+          f"u {n_keys} položek se dvěma hodnotami ponechána nová (stará je z předchozího vydání)")
+    return pd.concat([df[~dup], new]).sort_index()
+
 
 def _fetch(filename: str, required: set[str]) -> pd.DataFrame:
     url = f"{BASE_URL}/{filename}"
@@ -58,6 +119,9 @@ def download(output_dir: Path) -> list[str]:
     output_dir.mkdir(parents=True, exist_ok=True)
 
     rates = _fetch("ILIARIRates.csv", {"countryname", "yearweek", "indicator", "age", "value"})
+    # Pro ILI/ARI předchozí vydání lokálně nemáme (snapshoty jsou jen laboratorní);
+    # přesné duplicity to vyřeší, rozpor skončí chybou.
+    rates = drop_duplicate_rows(rates, RATE_KEYS, None, "ILIARIRates.csv")
     unknown = set(rates["indicator"].unique()) - set(INDICATORS)
     if unknown:
         raise ValueError(f"ILIARIRates.csv: neznámé ukazatele {sorted(unknown)}")
@@ -73,6 +137,9 @@ def download(output_dir: Path) -> list[str]:
     lab = _fetch("nonSentinelTestsDetections.csv",
                  {"countryname", "yearweek", "pathogen", "pathogentype", "pathogensubtype",
                   "indicator", "age", "value"})
+    lab = drop_duplicate_rows(
+        lab, LAB_KEYS, previous_snapshot(output_dir / "erviss_snapshots", lab["yearweek"].max()),
+        "nonSentinelTestsDetections.csv")
     lab = lab.rename(columns={
         "yearweek": "tyden_iso", "pathogen": "patogen", "pathogentype": "typ",
         "pathogensubtype": "subtyp", "indicator": "ukazatel", "age": "vek", "value": "hodnota",
