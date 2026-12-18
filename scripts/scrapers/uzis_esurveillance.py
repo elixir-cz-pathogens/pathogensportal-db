@@ -167,12 +167,13 @@ EW07 = {
     "Počet laboratoří, které daný den nahlásily test": "laboratori_hlasicich",
     "Negativní testy": "negativni", "Pozitivní testy": "pozitivni", "Testy celkem": "testy",
 }
+# Sloupec „Souhrnná týdenní změna“ ÚZIS 2. 12. 2026 zrušil (i ve zpětně
+# přegenerovaných složkách); portál ho nepoužíval.
 EW03 = {
     "Nové případy za 14 dní na 100 000 obyvatel": "pripady_14d_100k",
     "Nové případy za 7 dní na 100 000 obyvatel": "pripady_7d_100k",
     "Denní incidence na 100 tis.": "incidence_denni_100k",
     "Denní incidence 65+ na 100 tis. 65+": "incidence_denni_65_100k",
-    "Souhrnná týdenní změna": "tydenni_zmena",
     "Hospitalizovaní celkem k danému dni": "hosp_aktualne",
     "Hospitalizovaní celkem / 100 tis. obyv. k danému dni": "hosp_aktualne_100k",
     "Nově hospitalizovaní za 7 dní": "hosp_nove_7d",
@@ -255,9 +256,21 @@ def _header_row(rows: list, first: str) -> int:
     raise ValueError(f"nenašel jsem hlavičku začínající „{first}“ — změnil se tvar souboru")
 
 
+# Od 2. 12. 2026 ÚZIS k některým názvům sloupců připisuje nemoc souboru:
+# „Počet laboratoří, které daný den nahlásily test pro onemocnění Chřipka“.
+# Přívěsek se před porovnáním odřízne; zbytek názvu musí dál sedět přesně.
+_DISEASE_SUFFIX = re.compile(r"\s+pro onemocnění\s+\S.*$")
+
+
 def _columns(header: list, wanted: dict, what: str) -> dict:
     """{náš sloupec: index} podle textu hlavičky; chybějící sloupec je chyba."""
-    found = {wanted[_text(c)]: i for i, c in enumerate(header) if _text(c) in wanted}
+    found = {}
+    for i, c in enumerate(header):
+        name = _text(c)
+        if name not in wanted:
+            name = _DISEASE_SUFFIX.sub("", name)
+        if name in wanted:
+            found[wanted[name]] = i
     missing = sorted(set(wanted.values()) - set(found))
     if missing:
         raise ValueError(f"{what}: v hlavičce chybí sloupce {missing} — změnil se tvar souboru")

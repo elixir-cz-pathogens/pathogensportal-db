@@ -129,11 +129,11 @@ def ew03() -> bytes:
                 [f"Zpracováno dne: 25.11.2026 06:00; Stav k datu: {cz(LAST)}"], [],
                 [None] * (3 + len(extra)) + ["Hlášené případy nákazy (hlášení lékařů)"],
                 ["K datu", "NUTS", "Kraj", *extra, *u.EW03]] + lines
-    kraje = [[cz(LAST), code, name, *[float(i + 1)] * 13] for i, (name, code) in
+    kraje = [[cz(LAST), code, name, *[float(i + 1)] * len(u.EW03)] for i, (name, code) in
              enumerate((n, u.REGION_TO_NUTS3[n]) for n in REGION_NAMES)]
-    kraje += [[cz(LAST), None, "Česká republika", *[7.5] * 13], [cz(LAST), "CZ099", None, *[0] * 13]]
-    okresy = [[cz(LAST), "CZ010", "Hlavní město Praha", "CZ0100", "Praha", *[1.0] * 13],
-              [cz(LAST), "CZ020", "Středočeský kraj", "CZ0201", "Benešov", *[2.0] * 13]]
+    kraje += [[cz(LAST), None, "Česká republika", *[7.5] * len(u.EW03)], [cz(LAST), "CZ099", None, *[0] * len(u.EW03)]]
+    okresy = [[cz(LAST), "CZ010", "Hlavní město Praha", "CZ0100", "Praha", *[1.0] * len(u.EW03)],
+              [cz(LAST), "CZ020", "Středočeský kraj", "CZ0201", "Benešov", *[2.0] * len(u.EW03)]]
     return xlsx({"Kraj": table([], kraje), "Okres": table(["LAU", "Okres"], okresy)})
 
 
@@ -239,6 +239,22 @@ def test_ockovani_proti_rsv_ma_jine_vekove_skupiny():
 ])
 def test_vekova_skupina_z_textu(label, key):
     assert u.age_key(label) == key
+
+
+def test_nazev_sloupce_s_nemoci_na_konci_se_pozna():
+    # od 2. 12. 2026: „… nahlásily test pro onemocnění Chřipka“
+    header = ["Datum odběru vzorku", "Počet laboratoří celkem", "Počet laboratoří, které jsou zapojeny do EWS",
+              "Počet laboratoří, které daný den nahlásily test pro onemocnění Chřipka",
+              "Negativní testy", "Pozitivní testy", "Testy celkem"]
+    cols = u._columns(header, u.EW07, "EW07 chripka")
+    assert cols["laboratori_hlasicich"] == 3 and cols["testy"] == 6
+
+
+def test_jiny_nazev_sloupce_dal_selze_nahlas():
+    header = ["Datum odběru vzorku", "Počet laboratoří celkem", "Počet laboratoří, které jsou zapojeny do EWS",
+              "Počet laboratoří s testem", "Negativní testy", "Pozitivní testy", "Testy celkem"]
+    with pytest.raises(ValueError, match="laboratori_hlasicich"):
+        u._columns(header, u.EW07, "EW07 chripka")
 
 
 def test_ew07_shodne_radky_slouci_a_rozpor_ohlasi(parsed, folder):

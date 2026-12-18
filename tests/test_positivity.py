@@ -269,3 +269,20 @@ def test_covid_positivity_needs_enough_tests(workspace, monkeypatch):
     g.covid_testing()
     series = {d["label"]: d["data"] for d in _read(workspace, "covid_testing")["datasets"]}
     assert series["PCR testy"] == [None]
+
+
+def test_covid_cases_and_hospital_drop_the_unfinished_last_week(workspace, monkeypatch):
+    """12/2026: 4 dny běžícího týdne (4 688) vedle celého týdne (4 839) vypadaly jako vrchol."""
+    days = pd.date_range("2026-12-07", periods=11).strftime("%Y-%m-%d")    # týden + čtyři dny
+    (workspace / "mzcr").mkdir()
+    pd.DataFrame({"datum": days, "prirustkovy_pocet_nakazenych": 100, "prirustkovy_pocet_umrti": 1}
+                 ).to_csv(workspace / "mzcr" / "covid_pripady.csv", index=False)
+    pd.DataFrame({"datum": days, "pocet_hosp": range(11), "jip": 1, "upv": 1, "ecmo": 0}
+                 ).to_csv(workspace / "mzcr" / "covid_hospitalizace.csv", index=False)
+    monkeypatch.setattr(g, "DATA_DIR", workspace)
+    g.covid_cases_weekly()
+    g.covid_hospitalization()
+    cases = _read(workspace, "covid_cases_weekly")
+    assert cases["labels"] == ["2026-12-07"]
+    assert cases["datasets"][0]["data"] == [700]
+    assert _read(workspace, "covid_hospitalization")["labels"] == ["2026-12-07"]

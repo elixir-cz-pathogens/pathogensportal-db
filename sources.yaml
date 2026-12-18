@@ -278,7 +278,15 @@
   publisher: "ECDC, ISI Foundation, LSHTM"
   landing: "https://respicast.ecdc.europa.eu/"
   licence:
-    name: "neuvedena — před veřejným použitím ověřit u provozovatele hubu"
+    name: "neuvedena"
+    url: "https://github.com/european-modelling-hubs/RespiCast-SyndromicIndicators"
+    note: >-
+      Repozitář hubu licenci neuvádí a část modelů pro ČR ji nemá ani
+      v metadatech modelu. Portál přebírá jen předpověď ensemble hubu
+      s citací (flu_mem.json, výhled na stránce intenzity chřipky), bez
+      příznaku `open` — platí podmínky zdroje. Licenci ověřujeme
+      u provozovatele hubu.
+    verified: "2026-12-18"
   # From the repository README ("Suggested citation"), verbatim; the README
   # asks to replace [Date] with the date of consultation.
   citation: >-
@@ -352,8 +360,8 @@
   publisher: "Nextstrain"
   landing: "https://nextstrain.org/"
   licence:
-    name: "kód AGPL, snímky CC BY 4.0; podkladová data podle jednotlivých stromů"
-    url: "https://nextstrain.org/terms"
+    name: "kód AGPL-3.0 nebo MIT, snímky CC BY 4.0; podkladová data podle jednotlivých stromů"
+    url: "https://docs.nextstrain.org/en/latest/learn/about-nextstrain.html"
   files: ["nextstrain/nextstrain_cz.csv", "nextstrain/nextstrain_cz_clades.csv"]
   methodology: ["nextstrain-gisaid-podklad", "nextstrain-stari-stromu"]
   discovery:
