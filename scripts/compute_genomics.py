@@ -103,7 +103,7 @@ GENE_GROUPS = [
      "note_en": "enzymes that break down carbapenems, the antibiotics of last resort"},
     {"id": "esbl", "organisms": ["klebsiella", "e-coli"], "pattern": r"^blaCTX-M",
      "cs": "širokospektré beta-laktamázy (CTX-M)", "en": "extended-spectrum beta-lactamases (CTX-M)",
-     "note_cs": "enzymy rozkládající běžné penicilinové a cefalosporinové antibiotika",
+     "note_cs": "enzymy rozkládající běžná penicilinová a cefalosporinová antibiotika",
      "note_en": "enzymes that break down common penicillins and cephalosporins"},
     {"id": "vancomycin", "organisms": ["e-faecium"], "pattern": r"^van[AB]$",
      "cs": "rezistence k vankomycinu (vanA, vanB)", "en": "vancomycin resistance (vanA, vanB)",

@@ -360,8 +360,8 @@
   publisher: "Nextstrain"
   landing: "https://nextstrain.org/"
   licence:
-    name: "kód AGPL, snímky CC BY 4.0; podkladová data podle jednotlivých stromů"
-    url: "https://nextstrain.org/terms"
+    name: "kód AGPL-3.0 nebo MIT, snímky CC BY 4.0; podkladová data podle jednotlivých stromů"
+    url: "https://docs.nextstrain.org/en/latest/learn/about-nextstrain.html"
   files: ["nextstrain/nextstrain_cz.csv", "nextstrain/nextstrain_cz_clades.csv"]
   methodology: ["nextstrain-gisaid-podklad", "nextstrain-stari-stromu"]
   discovery:
