@@ -311,7 +311,7 @@ def test_licence_grafu_podle_skutecneho_registru():
     """Nad skutečnými soubory: graf ze SZÚ nesmí vyjít pod CC BY, graf z ISIN ano."""
     assert chart_meta.meta_for("flu_weekly", quiet=True)["licence"]["id"] == "source-terms"
     assert chart_meta.meta_for("flu_mem", quiet=True)["licence"]["restricted_by"] == \
-        ["who-fluid-flunet", "ecdc-erviss"]
+        ["who-fluid-flunet", "ecdc-erviss", "ecdc-respicast"], "výhled stojí na předpovědích RespiCast"
     assert chart_meta.meta_for("isin_regional_incidence", quiet=True)["licence"]["id"] == "CC-BY-4.0"
     assert chart_meta.meta_for("covid_cases_weekly", quiet=True)["licence"]["id"] == "CC-BY-4.0"
 

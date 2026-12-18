@@ -179,7 +179,7 @@ def test_zdroje_grafu_se_ctou_z_charts_yaml():
     # řídí jím (posouvá se zhruba týdně), ne otevřeným CSV ISIN
     assert lc._chart_sources("anomaly_signals_weekly") == ["uzis-isin-weekly"]
     assert lc._chart_sources("isin_group_other") == ["uzis-isin"]          # pod hvězdičkou
-    assert lc._chart_sources("flu_mem") == ["who-fluid-flunet", "ecdc-erviss"]
+    assert lc._chart_sources("flu_mem") == ["who-fluid-flunet", "ecdc-erviss", "ecdc-respicast"]
     assert lc._chart_sources("last_checked") is None                       # sám sebe neověřuje
 
 

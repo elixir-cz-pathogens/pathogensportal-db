@@ -278,7 +278,15 @@
   publisher: "ECDC, ISI Foundation, LSHTM"
   landing: "https://respicast.ecdc.europa.eu/"
   licence:
-    name: "neuvedena — před veřejným použitím ověřit u provozovatele hubu"
+    name: "neuvedena"
+    url: "https://github.com/european-modelling-hubs/RespiCast-SyndromicIndicators"
+    note: >-
+      Repozitář hubu licenci neuvádí a část modelů pro ČR ji nemá ani
+      v metadatech modelu. Portál přebírá jen předpověď ensemble hubu
+      s citací (flu_mem.json, výhled na stránce intenzity chřipky), bez
+      příznaku `open` — platí podmínky zdroje. Licenci ověřujeme
+      u provozovatele hubu.
+    verified: "2026-12-18"
   # From the repository README ("Suggested citation"), verbatim; the README
   # asks to replace [Date] with the date of consultation.
   citation: >-
