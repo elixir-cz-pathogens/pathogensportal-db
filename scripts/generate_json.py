@@ -56,6 +56,16 @@ def to_weekly(df: pd.DataFrame, date_col="datum") -> pd.DataFrame:
     return df
 
 
+def complete_weeks(w: pd.DataFrame, days: pd.Series) -> pd.DataFrame:
+    """Bez rozběhnutého posledního týdne: `days` = počet dní s daty v každém týdnu.
+
+    Týden se čtyřmi dny vedle úplného vypadá jako pokles nebo vrchol, i když
+    čísla rostou (12/2026: 4 688 případů za 4 dny proti 4 839 za celý týden)."""
+    if len(w) and int(days.iloc[-1]) < 7:
+        return w.iloc[:-1]
+    return w
+
+
 def save(name: str, obj: dict):
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     # Ke grafu se přibalí blok `meta` (metrika, jednotka, zdroj, čerstvost,
@@ -117,9 +127,11 @@ def covid_cases_weekly():
     df = pd.read_csv(DATA_DIR / "mzcr" / "covid_pripady.csv")
     df = to_weekly(df)
     w = df.groupby("week").agg(
+        dny=("datum", "nunique"),
         pripady=("prirustkovy_pocet_nakazenych", "sum"),
         umrti=("prirustkovy_pocet_umrti", "sum"),
     ).reset_index()
+    w = complete_weeks(w, w["dny"])
     labels = w["week"].dt.strftime("%Y-%m-%d").tolist()
     save("covid_cases_weekly", {
         "labels": labels,
@@ -137,6 +149,7 @@ def covid_hospitalization():
     # Downsampling na tydenni maximum (je to pocet, ne sum)
     df["week"] = df["datum"].dt.to_period("W").dt.start_time
     w = df.groupby("week")[["pocet_hosp", "jip", "upv", "ecmo"]].max().reset_index()
+    w = complete_weeks(w, df.groupby("week")["datum"].nunique().reset_index(drop=True))
     labels = w["week"].dt.strftime("%Y-%m-%d").tolist()
     save("covid_hospitalization", {
         "labels": labels,
@@ -168,8 +181,7 @@ def covid_testing():
     ).reset_index()
     # Rozběhnutý poslední týden (data jen za pár dní) by ukázal procento
     # z hrstky testů — pryč s ním.
-    if len(w) and w["dny"].iloc[-1] < 7:
-        w = w.iloc[:-1]
+    w = complete_weeks(w, w["dny"])
     w["pcr_pozit"] += w.pop("pcr_asymp")
     w["ag_pozit"] += w.pop("ag_asymp")
 
