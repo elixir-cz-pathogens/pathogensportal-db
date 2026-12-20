@@ -5,6 +5,7 @@ Hlídají to, co se u cizího zdroje rozbije potichu: změnu sloupců, prázdný
 na ČR a zdroj, který přestal přibývat. Čísla samotná netestujeme (mění se).
 """
 
+import io
 from datetime import date, timedelta
 
 import pandas as pd
@@ -122,3 +123,75 @@ def test_erviss_fails_on_unknown_indicator(monkeypatch, tmp_path):
             f"primary care syndromic,Czechia,{_yearweek(_monday(7))},SARIrate,total,1.0\n")
     with pytest.raises(ValueError, match="SARIrate"):
         ecdc_erviss.download(tmp_path)
+
+
+# --- zdvojené řádky (ECDC 18. 12. 2026) ---
+
+LAB_HEAD = "survtype,countryname,yearweek,pathogen,pathogentype,pathogensubtype,indicator,age,value\n"
+
+
+def _lab_row(yw: str, value: int, pathogen: str = "SARS-CoV-2", indicator: str = "tests") -> str:
+    return f"non-sentinel,Czechia,{yw},{pathogen},{pathogen},,{indicator},total,{value}\n"
+
+
+def _write_snapshot(dest, name: str, rows: str):
+    dest.mkdir(parents=True, exist_ok=True)
+    df = pd.read_csv(io.StringIO(LAB_HEAD + rows)).drop(columns="survtype")
+    df.to_csv(dest / f"{name}_nonSentinelTestsDetections.csv.gz", index=False, compression="gzip")
+
+
+def test_erviss_drops_exact_duplicate_rows(monkeypatch, tmp_path):
+    yw = _yearweek(_monday(7))
+    row = f"primary care syndromic,Czechia,{yw},ILIconsultationrate,total,5.1\n"
+    _erviss(monkeypatch, "survtype,countryname,yearweek,indicator,age,value\n" + row + row)
+    rates = pd.read_csv(ecdc_erviss.download(tmp_path)[0])
+    assert len(rates) == 1
+
+
+def test_erviss_conflicting_duplicates_keep_value_not_in_previous_release(monkeypatch, tmp_path):
+    old_w, new_w = _yearweek(_monday(14)), _yearweek(_monday(7))
+    # předchozí vydání: poslední týden old_w s 1180 testy
+    _write_snapshot(tmp_path / "erviss_snapshots", "2026-01-01", _lab_row(old_w, 1180))
+    # nové vydání: old_w dvakrát (stará 1180 i nová 1612, v libovolném pořadí), new_w jednou,
+    # pathogensubtype prázdný (NaN) — klíč s NaN se musí párovat taky
+    lab = LAB_HEAD + _lab_row(old_w, 1612) + _lab_row(old_w, 1180) + _lab_row(new_w, 900)
+    _erviss(monkeypatch, "survtype,countryname,yearweek,indicator,age,value\n"
+            f"primary care syndromic,Czechia,{new_w},ILIconsultationrate,total,5.1\n", lab)
+    got = pd.read_csv(ecdc_erviss.download(tmp_path)[1])
+    assert dict(zip(got["tyden_iso"], got["hodnota"])) == {old_w: 1612, new_w: 900}
+
+
+def test_erviss_conflicting_duplicates_without_previous_release_fail(monkeypatch, tmp_path):
+    w = _yearweek(_monday(7))
+    _erviss(monkeypatch, "survtype,countryname,yearweek,indicator,age,value\n"
+            f"primary care syndromic,Czechia,{w},ILIconsultationrate,total,5.1\n",
+            LAB_HEAD + _lab_row(w, 1612) + _lab_row(w, 1180))
+    with pytest.raises(ValueError, match="předchozí vydání"):
+        ecdc_erviss.download(tmp_path)
+
+
+def test_erviss_conflict_not_decidable_from_previous_release_fails(monkeypatch, tmp_path):
+    old_w, new_w = _yearweek(_monday(14)), _yearweek(_monday(7))
+    _write_snapshot(tmp_path / "erviss_snapshots", "2026-01-01", _lab_row(old_w, 999))
+    _erviss(monkeypatch, "survtype,countryname,yearweek,indicator,age,value\n"
+            f"primary care syndromic,Czechia,{new_w},ILIconsultationrate,total,5.1\n",
+            LAB_HEAD + _lab_row(old_w, 1612) + _lab_row(old_w, 1180) + _lab_row(new_w, 900))
+    with pytest.raises(ValueError, match="nejde určit"):
+        ecdc_erviss.download(tmp_path)
+
+
+def test_snapshot_mirror_repairs_stored_duplicated_snapshot(monkeypatch, tmp_path):
+    from scrapers import ecdc_erviss_snapshots as snaps
+    w48, w49, w50 = "2026-W48", "2026-W49", "2026-W50"
+    dest = tmp_path / "ecdc" / "erviss_snapshots"
+    _write_snapshot(dest, "2026-12-11", _lab_row(w48, 1261) + _lab_row(w49, 1180))
+    _write_snapshot(dest, "2026-12-18", _lab_row(w48, 1261) + _lab_row(w48, 1261)
+                    + _lab_row(w49, 1180) + _lab_row(w49, 1612) + _lab_row(w50, 900))
+    monkeypatch.setattr(snaps.requests, "get", lambda *a, **k: pytest.fail("snapshot je čerstvý"))
+
+    snaps.download(tmp_path / "ecdc", today=date(2026, 12, 19))
+
+    got = pd.read_csv(dest / "2026-12-18_nonSentinelTestsDetections.csv.gz")
+    assert dict(zip(got["yearweek"], got["value"])) == {w48: 1261, w49: 1612, w50: 900}
+    older = pd.read_csv(dest / "2026-12-11_nonSentinelTestsDetections.csv.gz")
+    assert dict(zip(older["yearweek"], older["value"])) == {w48: 1261, w49: 1180}

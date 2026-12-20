@@ -39,7 +39,8 @@ def test_flat_season_detected_as_no_epidemic():
     wide = pd.DataFrame({y: _bell(h) for y, h in heights.items()}, index=compute_mem.SEASON_WEEKS)
     dropped = compute_mem.seasons_without_epidemic(wide, list(heights), delta=2.8)
     assert list(dropped) == [2017]
-    assert "bez epidemie" in dropped[2017]
+    assert "bez epidemie" in dropped[2017]["cs"]
+    assert "without an epidemic" in dropped[2017]["en"]
 
 
 def test_mild_but_real_season_is_kept():
@@ -87,3 +88,19 @@ def test_forecast_block_pairs_round_with_last_observed_week(tmp_path, monkeypatc
     assert weeks[0]["p_epidemic"] == 0.5 and weeks[0]["q975"] == 70.0
     ev = out["evaluation"]["overall"]
     assert ev["n"] == 4 and ev["coverage_95"] == 1.0 and ev["relative_wis"] < 1
+
+
+def test_series_with_week_twice_fails_with_clear_message(tmp_path, monkeypatch):
+    """ECDC 18. 12. 2026 zdvojilo řádky; bez kontroly to spadlo až hluboko v pandas."""
+    import pytest
+    (tmp_path / "who").mkdir()
+    (tmp_path / "ecdc").mkdir()
+    pd.DataFrame({"rok": [2026, 2026], "tyden": [48, 49], "vek": "All",
+                  "ili_pripady": [100, 120], "ili_populace": [1e5, 1e5],
+                  "ari_pripady": [1000, 1100], "ari_populace": [1e5, 1e5]}
+                 ).to_csv(tmp_path / "who" / "who_fluid_cz.csv", index=False)
+    pd.DataFrame({"tyden_iso": ["2026-W49", "2026-W49"], "ukazatel": "ILI", "vek": "total",
+                  "mira_na_100k": [45.9, 45.9]}).to_csv(tmp_path / "ecdc" / "erviss_ili_ari_cz.csv", index=False)
+    monkeypatch.setattr(compute_mem, "DATA_DIR", tmp_path)
+    with pytest.raises(ValueError, match="2026-W49"):
+        compute_mem.load_series("ili")

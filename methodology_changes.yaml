@@ -1,27 +1,39 @@
-# Registr metodických změn ve zdrojových systémech.
+# Registry of methodology changes in the source systems.
 #
-# Proč existuje: změna způsobu vykazování vypadá v datech přesně jako epidemie
-# a detektor ji bez téhle znalosti ohlásí jako ohnisko. Jedna taková falešná
-# detekce zdiskredituje nástroj u epidemiologů natrvalo — registr je proto
-# BLOKUJÍCÍ součást systému, ne dokumentační pomůcka.
+# Why it exists: a change in the way cases are reported looks exactly like an
+# epidemic in the data, and without this knowledge the detector reports it as
+# an outbreak. One such false detection discredits the tool with
+# epidemiologists for good — so the registry is a BLOCKING part of the system,
+# not a documentation aid.
 #
-# Formát záznamu:
-#   id:      stabilní identifikátor
-#   od:      YYYY-MM, začátek platnosti změny
-#   do:      YYYY-MM nebo null (změna trvá)
-#   akce:    break    – historie PŘED datem změny se pro postižené řady
-#                       nepoužije jako baseline (úroveň řady se změnila);
-#                       dokud nenaroste nová historie, řada se nehodnotí
-#                       a hlásí se jako „přebaselinovává se“
-#            exclude  – období od–do se z baseline vyřízne (dočasná deformace,
-#                       např. výpadek hlášení), řada se jinak hodnotí normálně
-#            flag     – nic se nemění, signály v okolí jen nesou upozornění
-#            poznamka – informační záznam bez vlivu na výpočet
-#   rozsah:  diagnozy: [přesné názvy dle ISIN] nebo null = všechny
-#            kraje:    [kódy NUTS3] nebo null = všechny
-#   zdroj:   odkud o změně víme (dokument, jednání, vlastní měření)
-#   popis:   co se stalo
-#   dopad:   očekávaný směr a velikost vlivu na počty
+# The keys and the enum values are Czech because the code reads them by name
+# (detect_anomalies.py, source_metadata.py); the free-text values are Czech
+# because they are copied into the generated JSON (signal annotations, chart
+# `caveats`). Translating either changes the pipeline's output, not just the
+# wording of this file.
+#
+# Record format:
+#   id:      stable identifier
+#   od:      ("from") YYYY-MM, when the change took effect
+#   do:      ("until") YYYY-MM or null (the change is still in effect)
+#   akce:    ("action")
+#            break    – history BEFORE the change date is not used as a baseline
+#                       for the affected series (the level of the series has
+#                       changed); until enough new history accumulates the
+#                       series is not scored and is reported as "re-baselining"
+#            exclude  – the od–do period is cut out of the baseline (a temporary
+#                       distortion, e.g. a reporting outage); the series is
+#                       otherwise scored normally
+#            flag     – nothing changes, signals nearby just carry a warning
+#            poznamka – ("note") informational record with no effect on the
+#                       computation
+#   rozsah:  ("scope")
+#            diagnozy: [exact ISIN diagnosis names] or null = all
+#            kraje:    [NUTS3 region codes] or null = all
+#   zdroj:   ("source") how we know about the change (document, meeting, our
+#            own measurement)
+#   popis:   ("description") what happened
+#   dopad:   ("impact") expected direction and size of the effect on the counts
 
 - id: zoster-vykazovani-2025-07
   od: 2025-07
@@ -30,11 +42,14 @@
   rozsah:
     diagnozy: ["Pásový opar [herpes zoster]"]
     kraje: null
-  zdroj: "vlastní měření detektoru (09/2026); charakter změny k ověření u ÚZIS"
+  zdroj: "vlastní měření detektoru (09/2026); příčina doložena sloupcem EWS ve zdrojových datech ÚZIS"
   popis: >-
     Skoková změna úrovně vykazování pásového oparu: měsíční počty vzrostly
-    z ~330 na 860–1 260, ve všech krajích současně a trvale. Synchronnost
-    napříč kraji ukazuje na změnu vykazování, ne na biologický jev.
+    z ~330 na 860–1 260, ve všech krajích současně a trvale. Příčinou je nový
+    kanál hlášení EWS, kterým od 7/2025 přichází 62 % případů; bez nich řada
+    neroste, naopak klesá (340 → 175), protože se do EWS část hlášení přelila.
+    Tentýž kanál zasahuje i další diagnózy — obecně ho řeší channel_verdict()
+    v detect_anomalies.py, tenhle záznam zůstává pro nejsilněji postiženou řadu.
   dopad: "~3× vyšší hlášené počty od 7/2025; stará baseline je pro novou úroveň nepoužitelná"
 
 - id: szu-retro-korekce
@@ -63,3 +78,203 @@
     Otevřený export ISIN končí prosincem 2025 — „poslední měsíc“ v detekci je
     proto starý; ticho v novějších obdobích není důkaz klidu, ale chybějící data.
   dopad: "žádný vliv na výpočet; zásadní pro interpretaci čerstvosti signálů"
+
+- id: isin-ews-podil-roste
+  od: 2025-07
+  do: null
+  akce: poznamka
+  rozsah:
+    diagnozy: null
+    kraje: null
+  zdroj: "týdenní datový souhrn ÚZIS NR-27-04, sloupec EWS (vlastní měření, 11/2026)"
+  popis: >-
+    Od července 2025 vzniká část záznamů ISIN z hlášení EWS (automatizované
+    hlášení od poskytovatelů a laboratoří) a jejich podíl dál roste — přechod
+    neskončil jedním skokem. Za rok 2026 do 46. týdne: pásový opar 92 %, plané
+    neštovice a mononukleóza 87 %, borelióza 81 %, svrab 69 %, salmonelóza a
+    hepatitida A 24 %, kampylobakterióza 17 %. Poslední tři měly ve 2. pololetí
+    2025 jen 3–5 %.
+  dopad: >-
+    Počty od 7/2025 nejsou srovnatelné s předchozími roky u žádné z 11 diagnóz
+    týdenního souhrnu. compute_isin.py srovnání s minulým rokem nevytváří, když
+    podíl EWS přesáhne 10 %, a místo něj píše upozornění.
+
+- id: isin-tydenni-kraje-bez-kraje
+  od: 2026-01
+  do: null
+  akce: poznamka
+  rozsah:
+    diagnozy: null
+    kraje: null
+  zdroj: "týdenní datový souhrn ÚZIS NR-27-04, porovnání listu ČR se součtem krajů (vlastní měření, 11/2026)"
+  popis: >-
+    V běžícím roce je součet 14 krajských listů nižší než list ČR (plané
+    neštovice o 810 z 32 811, kampylobakterióza o 658 z 12 392), v letech
+    2022–2025 se liší nejvýš o 10. Část letošních záznamů tedy zatím nemá
+    přiřazený kraj.
+  dopad: >-
+    Celostátní týdenní počty jsou úplné, krajské za běžící rok ne. Grafy portálu
+    z týdenního souhrnu kreslí jen celou ČR. Signály z týdenního souhrnu
+    (anomaly_signals_weekly) krajské řady hodnotí tak, jak jsou: od března 2026
+    v nich chybí 1–10 % záznamů podle diagnózy (nejvíc salmonelóza,
+    kampylobakterióza, plané neštovice, svrab), takže krajský signál těsně nad
+    prahem může chybět; falešný signál tím nevznikne.
+
+- id: flunet-jmenovatel-2021
+  od: 2021-09
+  do: null
+  akce: poznamka
+  rozsah:
+    diagnozy: null
+    kraje: null
+  zdroj: "vlastní měření nad daty WHO FluNet (09/2026)"
+  popis: >-
+    Laboratorní záchyty FluNet (nonsentinel): počet vyšetřených vzorků vzrostl
+    ze stovek za sezónu (2014/15–2019/20: 440–870) na desítky tisíc (2021/22:
+    15,8 tis., 2024/25: 65,3 tis.); sezóna 2020/21 počet vyšetřených nemá. Do
+    2019/20 šlo o cíleně vybrané vzorky s pozitivitou kolem 50 %.
+  dopad: "pozitivita je srovnatelná až od sezóny 2021/22; starší sezóny se v grafech pozitivity neuvádějí"
+
+- id: lab-nulove-tydny-2025-05
+  od: 2025-05
+  do: null
+  akce: poznamka
+  rozsah:
+    diagnozy: null
+    kraje: null
+  zdroj: "vlastní měření nad daty WHO FluNet a ECDC ERVISS (09/2026)"
+  popis: >-
+    Laboratorní záchyty FluNet i ERVISS: od týdne 21/2025 se týden bez záchytu
+    hlásí prázdným polem místo nuly (počet vyšetřených uveden je). Prázdné pole
+    uvnitř řady čteme jako nulu; na konci řady jako výsledek, který ještě
+    nebyl nahlášen.
+  dopad: "bez doplnění nul by v řadě pozitivity chyběly letní týdny; poslední 2–3 týdny se neuvádějí"
+
+- id: erviss-lab-rsv-jmenovatel
+  od: 2022-06
+  do: null
+  akce: poznamka
+  rozsah:
+    diagnozy: null
+    kraje: null
+  zdroj: "porovnání ECDC ERVISS s WHO FluNet po týdnech (09/2026)"
+  popis: >-
+    Laboratorní část ERVISS za ČR: počet vzorků vyšetřených na RSV chybí
+    v týdnech 37/2022–52/2023 a 31–52/2024. V týdnech 25–36/2022 navíc ERVISS
+    uvádí 4–29 záchytů chřipky týdně, zatímco FluNet za tytéž týdny a tentýž
+    počet vzorků 0–2; od týdne 37/2022 se oba zdroje shodují.
+  dopad: "týdenní řada pozitivity chřipky a RSV začíná až posledním souvislým obdobím s oběma jmenovateli (dnes od 1/2025)"
+
+- id: mzcr-pcr-testy-2026-08
+  od: 2026-08
+  do: null
+  akce: poznamka
+  rozsah:
+    diagnozy: null
+    kraje: null
+  zdroj: "vlastní měření nad otevřenými daty MZČR testy-pcr-antigenni (09/2026)"
+  popis: >-
+    COVID-19, testy MZČR: od týdne 17. 8. 2026 klesl počet hlášených PCR testů
+    z 300–650 na 70–190 týdně, antigenních testů se hlásí tisíce. Pozitivní
+    záchyty pocházejí převážně z antigenních testů. Pozitivita PCR z desítek
+    testů je proto nestabilní; spolehlivější obraz dává pozitivita antigenních testů.
+  dopad: "pozitivita se počítá zvlášť pro PCR a antigenní testy; dřívější podíl všech pozitivních na PCR testech dával od 8/2026 přes 100 %"
+
+- id: erviss-sars-cov-2-jmenovatel-2026-08
+  od: 2026-08
+  do: null
+  akce: poznamka
+  rozsah:
+    diagnozy: null
+    kraje: null
+  zdroj: "vlastní měření nad daty ECDC ERVISS (09/2026)"
+  popis: >-
+    Laboratorní část ERVISS za ČR: do týdne 33/2026 uvádí u SARS-CoV-2 tisíce
+    až desetitisíce vyšetřených vzorků týdně (plošné testování), od týdne
+    34/2026 počet shodný se vzorky vyšetřenými na chřipku (kolem 300) a 0–1
+    záchyt týdně. Ve stejném týdnu klesl počet PCR testů v datech MZČR.
+    S přechodem ERVISS z TESSy na EpiPulse Cases (publikace obnovena
+    26. 6. 2026) zlom časově nesouvisí: týdny 21–33/2026, zveřejněné až po
+    přechodu, na předchozí řadu plynule navazují a starší týdny se mimo
+    běžné dohlášení posledních týdnů zpětně nezměnily (snímky repozitáře
+    z 22. 5., 7. 8., 21. 8. a 4. 9. 2026).
+    Příčinu zdroj neuvádí; souběh s poklesem PCR v MZČR ukazuje spíš na
+    změnu na české straně (ověřeno 25. 10. 2026).
+  dopad: "týdenní pozitivita SARS-CoV-2 z ERVISS končí týdnem 33/2026; novější týdny nejsou s řadou srovnatelné"
+
+- id: ena-zeme-vkladatel
+  od: null
+  do: null
+  akce: poznamka
+  rozsah:
+    diagnozy: null
+    kraje: null
+  zdroj: "pole `country` v záznamech ENA"
+  popis: >-
+    Zemi odběru vyplňuje u záznamu ten, kdo data do archivu vkládá, a je nepovinná.
+    Záznam z českého vzorku bez vyplněné země se do počtů nedostane, všechna čísla
+    jsou proto spodní odhad. Počet záznamů navíc není nemocnost — vzniká tím, že
+    někdo vzorek sekvenoval a data zveřejnil.
+
+- id: nextstrain-gisaid-podklad
+  od: null
+  do: null
+  akce: poznamka
+  rozsah:
+    diagnozy: null
+    kraje: null
+  zdroj: "pole `data_provenance` ve stromech Nextstrain"
+  popis: >-
+    Stromy chřipky, covidu a ptačí chřipky stojí na datech z GISAID. Jeho podmínky
+    zakazují data šířit a zpřístupňovat přes jiný portál, proto se z nich přebírají
+    jen souhrnné počty českých kmenů a odkaz; sekvence se nestahují.
+
+- id: nextstrain-stari-stromu
+  od: null
+  do: null
+  akce: poznamka
+  rozsah:
+    diagnozy: null
+    kraje: null
+  zdroj: "pole `updated` ve stromech Nextstrain"
+  popis: >-
+    Každý strom se přepočítává vlastním tempem: chřipkové denně až týdně, evropský
+    strom SARS-CoV-2 naposledy 1. 10. 2025. Stáří stromu se proto uvádí u každého
+    zvlášť — bez něj by čtenář bral počet kmenů za současný stav.
+
+- id: ncbi-izolaty-nejsou-vzorek
+  od: null
+  do: null
+  akce: poznamka
+  rozsah:
+    diagnozy: null
+    kraje: null
+  zdroj: "NCBI Pathogen Detection, výsledky AMRFinderPlus"
+  popis: >-
+    Sekvenované izoláty nejsou náhodný vzorek: sekvenují se přednostně kmeny vybrané
+    kvůli rezistenci a část vzorků pochází z odpadních vod (u klebsiel 205 z 1 149).
+    Z počtů nalezených genů se proto nepočítají procenta — neříkaly by, jak častá je
+    rezistence u pacientů.
+
+- id: esurv-hlaseni-lekaru-a-nemocnic
+  od: 2025-05
+  do: null
+  akce: poznamka
+  rozsah:
+    diagnozy: null
+    kraje: null
+  zdroj: "hlavičky souborů denního reportu e-surveillance ÚZIS (EW05, eHos03, EW07), složka 2026-11-25"
+  popis: >-
+    Denní report e-surveillance (NZIP 2860) nese automatizovaná hlášení: nové
+    případy hlásí lékaři do ISIN (EWS), hospitalizace hlásí zapojené
+    nemocnice a počítá se každá hospitalizace, v jejímž průběhu byla infekce
+    zaznamenána. Laboratorně potvrzené infekce hlásí laboratoře zapojené do
+    EWS (74 ze 101 k 24. 11. 2026). Zdroj uvádí, že v posledních dnech může
+    docházet ke zpětnému doplňování a korekcím hodnot.
+  dopad: >-
+    Počty nejsou sentinelová nemocnost ILI/ARI a nesrovnávají se s řadami
+    ERVISS ani s prahy MEM. Hlášení mají silný týdenní rytmus a svátky je
+    snižují, proto portál ukazuje 7denní součty. Poslední dny řady jsou
+    neúplné. Počet zapojených nemocnic a laboratoří se v čase mění, takže
+    růst řady nemusí být jen růst nemocnosti; „hospitalizace s infekcí“
+    neznamená hospitalizaci kvůli infekci.

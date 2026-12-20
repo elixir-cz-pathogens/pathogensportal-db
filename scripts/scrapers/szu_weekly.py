@@ -9,8 +9,11 @@ hostuje PDF každého týdne běžící sezóny, a to dvojího druhu:
       týdenní matici (virus × kalendářní týden) pro běžící I minulou sezónu,
       včetně kontrolního sloupce „Kumulativně“. Stačí tedy stáhnout poslední.
   laboratorni_vysetreni_podle_kraju_*      — každé PDF nese jeden týden po
-      krajích (resp. virologických laboratořích). Stahují se všechna;
-      publikované PDF se nemění, takže cache podle jména souboru stačí.
+      krajích (resp. virologických laboratořích). Stahují se všechna
+      a ukládají se podle jména souboru. Týden se čte z tabulky, ne ze jména:
+      16. 11. 2026 SZÚ vystavil pod jménem „46. týden“ opravenou tabulku
+      45. týdne. Takový soubor nahrazuje starší PDF téhož týdne a stahuje se
+      při každém běhu znovu (viz _load_kraje_pdf, merge_kraje).
 
 Extrakce ověřená dvěma nezávislými kontrolami: součet týdnů běžící sezóny
 sedí na sloupec „Kumulativně“ (16/16 virů) a součet minulé sezóny na sezónní
@@ -35,6 +38,8 @@ PDF_RE = re.compile(
     r'href="(https://szu\.gov\.cz/wp-content/uploads/[^"]*'
     r'laboratorni_vysetreni_podle_(typu_viru|kraju)[^"]*\.pdf)"')
 WEEK_RE = re.compile(r"(\d{1,2})_?_?tyden_(\d{4})")
+# Roční značka tabulky: „2024“, od KT 40/2026 „2024/2025“; „###“, když se nevejde.
+MARK_RE = re.compile(r"20\d\d(?:/20\d\d)?|#+")
 
 
 def _week_key(url: str) -> tuple[int, int]:
@@ -49,23 +54,31 @@ def _week_key(url: str) -> tuple[int, int]:
 
 def parse_viry_matrix(pdf_bytes: bytes) -> list[dict]:
     """
-    Vrátí řádky {sezona, rok, tyden, virus, pocet}. Stránka nese dvě tabulky
-    vedle sebe (minulá a běžící sezóna); dělí se podle ročních značek nad
-    hlavičkou. Validuje se proti sloupci „Kumulativně“ běžící sezóny.
+    Vrátí řádky {sezona, rok, tyden, virus, pocet}. Stránka nese dvě nebo tři
+    tabulky vedle sebe (od KT 40/2026 tři sezóny); dělí se podle ročních značek
+    nad hlavičkou. Každá tabulka se sloupcem „Kumulativně“ se proti němu validuje.
     """
     with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
         page = pdf.pages[0]
-        words = page.extract_words(keep_blank_chars=False, y_tolerance=1)
+        # x_tolerance pod mezerou mezi sloupci (~2,6 pt): ve třítabulkovém
+        # rozvržení jsou sloupce tak úzké, že výchozí 3 pt slévá sousední čísla.
+        words = page.extract_words(keep_blank_chars=False, x_tolerance=1.5, y_tolerance=1)
         chars = page.chars
 
-    header_top = min(w["top"] for w in words
-                     if w["text"].startswith("40") and w["top"] < 90)
+    # Hlavička matice je řádek KT 40 s ročními značkami těsně nad sebou. Od KT 40/2026
+    # stojí nad maticí ještě souhrn „Chřipky: sum A, B, A+B“ s vlastním řádkem týdnů,
+    # ale bez ročních značek — první řádek „40.“ proto už hlavičkou být nemusí.
+    def marks_above(top):
+        return [w for w in words
+                if MARK_RE.fullmatch(w["text"]) and top - 6 < w["top"] < top]
+    header_tops = sorted({w["top"] for w in words
+                          if w["text"].startswith("40") and w["top"] < 90})
+    header_top = next((t for t in header_tops if marks_above(t)), header_tops[0])
 
     # Labely týdnů po znacích — hlavička má slité popisky i týden bez tečky.
     hchars = sorted((c for c in chars if abs(c["top"] - header_top) < 1.5),
                     key=lambda c: c["x0"])
-    kumul_x = min((w["x0"] for w in words if w["text"].startswith("Kumulativ")),
-                  default=10 ** 9)
+    kumul_xs = sorted(w["x0"] for w in words if w["text"].startswith("Kumulativ"))
     labels: list[tuple[int, float]] = []
     buf, x0, last_x1 = "", None, None
 
@@ -89,13 +102,33 @@ def parse_viry_matrix(pdf_bytes: bytes) -> list[dict]:
             close(last_x1 or 0)
     close(last_x1 or 0)
     # „Kumulativně od 40. KT“ v hlavičce by jinak vyrobilo parazitní týden 40
-    labels = [l for l in labels if l[1] < kumul_x - 4]
+    labels = [l for l in labels
+              if not any(kx - 4 <= l[1] <= kx + 18 for kx in kumul_xs)]
 
     # Tabulky se dělí podle ročních značek (2024/2025…) těsně nad řádkem KT.
-    year_marks = sorted(((w["x0"], int(w["text"])) for w in words
-                         if re.fullmatch(r"20\d\d", w["text"])
-                         and header_top - 6 < w["top"] < header_top),
-                        key=lambda m: m[0])
+    # Když se rok do buňky nevejde, Excel vypíše „###“ — rok se pak odvodí
+    # od sousední tabulky (sezóny jdou zleva doprava po jedné).
+    # „2024/2025“ dřív stálo jen v titulcích tabulek, značkou byl prostý rok. Od KT
+    # 41/2026 prosté roky chybí a značkou je sezóna, u tabulky třikrát (vlevo, v titulku
+    # „Sezóna ARI …“, vpravo) — platí ta nejlevější, tedy první výskyt sezóny.
+    above = marks_above(header_top)
+    plain = [w for w in above if "/" not in w["text"]]
+    marks = sorted(((w["x0"], w["text"][:4] if w["text"][0] == "2" else w["text"])
+                    for w in (plain if any(w["text"].isdigit() for w in plain) else above)),
+                   key=lambda m: m[0])
+    year_marks: list[tuple[float, int]] = []
+    for i, (mx, text) in enumerate(marks):
+        if text.isdigit():
+            if any(y == int(text) for _, y in year_marks):
+                continue
+            year_marks.append((mx, int(text)))
+        elif year_marks:
+            year_marks.append((mx, year_marks[-1][1] + 1))
+        else:
+            later = [(j, int(t)) for j, (_, t) in enumerate(marks[i + 1:], 1) if t.isdigit()]
+            if not later:
+                raise ValueError("[szu_weekly] rok tabulky nejde odvodit — všechny značky jsou ###")
+            year_marks.append((mx, later[0][1] - later[0][0]))
     if not year_marks:
         raise ValueError("[szu_weekly] roční značky nad hlavičkou nenalezeny")
     bounds = [m[0] - 2 for m in year_marks[1:]] + [10 ** 9]
@@ -130,9 +163,18 @@ def parse_viry_matrix(pdf_bytes: bytes) -> list[dict]:
             rows[w["top"]].append(w)
 
     first_x = regions[0]["seq"][0][2]
-    table_bounds = [regions[i + 1]["seq"][0][2] - 6 if i + 1 < len(regions) else 10 ** 9
-                    for i in range(len(regions))]
-    out, category, pending = [], None, ""
+    # Hranice mezi tabulkami: když mezi nimi stojí sloupec „Kumulativně“, patří
+    # k levé tabulce celý; jinak se dělí v půli mezery mezi krajními týdny.
+    table_bounds = []
+    for i in range(len(regions)):
+        if i + 1 == len(regions):
+            table_bounds.append(10 ** 9)
+            continue
+        x_last, x_next = regions[i]["seq"][-1][2], regions[i + 1]["seq"][0][2]
+        has_kumul = any(x_last < kx < x_next for kx in kumul_xs)
+        table_bounds.append(x_next - 3 if has_kumul else (x_last + x_next) / 2)
+    # Od KT 40/2026 chybí v PDF popisek „Detekce viru“ — matice jím začíná.
+    out, category, pending = [], "Detekce viru", ""
     failures = []
     for k in sorted(rows):
         line = sorted(rows[k], key=lambda w: w["x0"])
@@ -158,13 +200,16 @@ def parse_viry_matrix(pdf_bytes: bytes) -> list[dict]:
         for ri, reg in enumerate(regions):
             lo = table_bounds[ri - 1] if ri else -1
             hi = table_bounds[ri]
-            is_last = ri == len(regions) - 1
             x_last = reg["seq"][-1][2]
+            # Od KT 41/2026 stojí „Kumulativně“ těsně za týdnem 39 (mezera ~2 pt),
+            # takže odstup od posledního týdne nestačí — rozhoduje poloha hlavičky.
+            x_kumul = min((kx for kx in kumul_xs if x_last < kx < hi), default=x_last + 10)
             vals, kumul = {}, None
             for v, xc in nums:
                 if not (lo < xc < hi):
                     continue
-                if is_last and xc > x_last + 10:
+                # za posledním týdnem tabulky už je jen sloupec „Kumulativně“
+                if xc > min(x_last + 10, x_kumul - 1):
                     if kumul is None:
                         kumul = v
                     continue
@@ -174,8 +219,9 @@ def parse_viry_matrix(pdf_bytes: bytes) -> list[dict]:
                     vals[key] = vals.get(key, 0) + v
             if not vals:
                 continue
-            if is_last and kumul is not None and sum(vals.values()) != kumul:
-                failures.append(f"{label}: součet {sum(vals.values())} ≠ kumulativně {kumul}")
+            if kumul is not None and sum(vals.values()) != kumul:
+                failures.append(f"{label} {reg['start_year']}: součet {sum(vals.values())} "
+                                f"≠ kumulativně {kumul}")
             season = f"{reg['start_year']}_{reg['start_year'] + 1}"
             virus = VIRUS_NAMES.get(label, label)
             for (wk, yr), v in sorted(vals.items(), key=lambda i: (i[0][1], i[0][0])):
@@ -223,7 +269,60 @@ def parse_kraje(pdf_bytes: bytes) -> tuple[int, int, list[dict]]:
     return year, week, rows
 
 
+def merge_kraje(parsed: list[tuple[str, int, int, list[dict]]]) -> list[dict]:
+    """Sloučí krajská PDF do řádků (rok, tyden, kraj, …): jeden týden = jedno PDF.
+
+    `parsed` je [(jméno souboru, rok, tyden, řádky)] seřazené podle týdne ve
+    jméně. Nesou-li dva soubory tentýž týden, platí ten pozdější — SZÚ takhle
+    vystavuje opravu. Obě verze vedle sebe by daly kraj v jednom týdnu dvakrát;
+    na tom 16. 11. 2026 spadlo generování grafů a s ním celá obnova dat.
+    """
+    by_week: dict[tuple[int, int], tuple[str, list[dict]]] = {}
+    for name, year, week, rows in parsed:
+        if (year, week) in by_week:
+            print(f"  [szu_weekly] ⚠️ týden {week}/{year} je ve dvou PDF: "
+                  f"{name} nahrazuje {by_week[(year, week)][0]}")
+        by_week[(year, week)] = (name, rows)
+    return [{"rok": year, "tyden": week, **row}
+            for (year, week), (_, rows) in by_week.items() for row in rows]
+
+
 # ── stahování ────────────────────────────────────────────────────────────────
+
+def _fetch(url: str) -> bytes:
+    r = requests.get(url, timeout=60)
+    r.raise_for_status()
+    return r.content
+
+
+def _load_kraje_pdf(url: str, cache_dir: Path, fetch=_fetch) -> tuple[int, int, list[dict]]:
+    """Krajské PDF z cache, nebo ze sítě, když v cache není.
+
+    PDF, jehož jméno slibuje jiný týden, než jaký nese tabulka, je omyl nebo
+    oprava a SZÚ ho pod stejným jménem může vyměnit. Cache by tu výměnu nikdy
+    neuviděla, proto se takový soubor stahuje při každém běhu znovu. Když
+    stažení selže, zůstává verze z cache — horší než nic není.
+    """
+    name = url.rsplit("/", 1)[-1]
+    cached = cache_dir / name
+    fresh = not cached.exists()
+    if fresh:
+        cached.write_bytes(fetch(url))
+    year, week, rows = parse_kraje(cached.read_bytes())
+    if (year, week) == _week_key(url):
+        return year, week, rows
+
+    if not fresh:
+        try:
+            content = fetch(url)
+            year, week, rows = parse_kraje(content)
+            cached.write_bytes(content)
+        except Exception as e:
+            print(f"  [szu_weekly] {name}: nové stažení selhalo ({e}) — zůstává verze z cache")
+    if (year, week) != _week_key(url):
+        print(f"  [szu_weekly] ⚠️ {name}: tabulka nese týden {week}/{year}, ne týden ze jména")
+    return year, week, rows
+
 
 def download(output_dir: Path) -> list[str]:
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -249,22 +348,17 @@ def download(output_dir: Path) -> list[str]:
     seasons = sorted({r["sezona"] for r in rows})
     print(f"  [szu_weekly] {len(rows):,} týdenních hodnot, sezóny {seasons}")
 
-    # Kraje: každý týden zvlášť; publikované PDF se nemění → cache podle jména.
-    kraje_rows = []
-    for url in sorted(set(kraje), key=_week_key):
+    # Kraje: každý týden zvlášť, PDF v cache podle jména.
+    parsed = []
+    for url in sorted(set(kraje), key=lambda u: (_week_key(u), u)):
         name = url.rsplit("/", 1)[-1]
-        cached = pdf_cache / name
-        if not cached.exists():
-            r = requests.get(url, timeout=60)
-            r.raise_for_status()
-            cached.write_bytes(r.content)
         try:
-            year, week, rows = parse_kraje(cached.read_bytes())
+            year, week, rows = _load_kraje_pdf(url, pdf_cache, _fetch)
         except Exception as e:
             print(f"  [szu_weekly] {name}: {e} — přeskakuji")
             continue
-        for row in rows:
-            kraje_rows.append({"rok": year, "tyden": week, **row})
+        parsed.append((name, year, week, rows))
+    kraje_rows = merge_kraje(parsed)
     kraje_path = output_dir / "szu_weekly_kraje.csv"
     pd.DataFrame(kraje_rows).sort_values(["rok", "tyden", "kraj"]).to_csv(
         kraje_path, index=False, encoding="utf-8")
