@@ -6,8 +6,26 @@ Releases are git tags `vMAJOR.MINOR.PATCH`. The portal pins one of them as its s
 
 ## Unreleased
 
-Changes on `dev` since v0.4.0.
+Nothing yet.
 
+## v0.5.0 — 2026-12-20
+
+Daily e-surveillance, weekly infectious-disease data, Signals by week, the date of the last source
+check, the pathogen registry, WHO/ECDC influenza sources with MEM thresholds, and the scraper
+fixes for the current SZÚ PDFs (PPDB-96). No breaking change: new files and new fields only.
+
+- **Fixed: duplicated rows in the ECDC ERVISS release** (no issue) — ECDC's release of
+  18 December 2026 lists every row twice, and weeks revised since the previous release appear once
+  with the old and once with the new value. The ERVISS scraper drops exact copies and keeps the
+  value not found in the previous release; when that cannot decide, it fails instead of guessing.
+  The snapshot mirror repairs the stored snapshots, and `compute_mem.py` stops with a clear message
+  if a week still appears twice.
+- **Fixes after a review of the dev portal** (no issue) — the e-surveillance scraper reads the
+  ÚZIS headers changed on 2 December 2026 (the disease appended to some column names, the column
+  "Souhrnná týdenní změna" dropped); it had failed daily since 27 November. The weekly COVID-19
+  case and hospital charts end with the last complete ISO week, like `covid_testing`. `flu_mem`
+  names RespiCast among its sources. A working Nextstrain licence link and Czech grammar in the
+  AMR note.
 - **Daily e-surveillance of respiratory infections** (no issue) — a new scraper,
   `uzis_esurveillance.py`, reads the daily ÚZIS report (NZIP 2860): cases of influenza,
   COVID-19, RSV and ARI/ILI reported by physicians, hospitalisations with the type of care,

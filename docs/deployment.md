@@ -86,7 +86,7 @@ production must never take unreviewed data straight from a branch.
 
 Branches: work happens on `feature/…`, `bugfix/…` and `docs/…` branches, is merged into `dev`, and
 `dev` is merged into `main` for a release. Releases are annotated tags `vMAJOR.MINOR.PATCH`
-(`v0.1.0` … `v0.4.0` so far).
+(`v0.1.0` … `v0.5.0` so far).
 
 The portal pins the submodule to a **release tag**, not to a branch. Two consequences:
 
