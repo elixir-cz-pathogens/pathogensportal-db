@@ -6,7 +6,15 @@ Releases are git tags `vMAJOR.MINOR.PATCH`. The portal pins one of them as its s
 
 ## Unreleased
 
-Nothing yet.
+- **Added: outbreaks of animal diseases** (no issue) — a new chart `outbreak_map.json` for the
+  portal's "Animal diseases" panel: one record per outbreak of avian influenza (since 2020) or
+  Newcastle disease (with a place, since 2025), placed at the centroid of its municipality.
+  Scrapers `svs_outbreaks.py` (State Veterinary Administration tables) and `eu_adis.py` (EU ADIS
+  weekly and annual reports), generator `compute_outbreaks.py`, municipality centroids in
+  `curated/obce_cz.csv` (Eurostat GISCO LAU 2021). ADIS is read for counts only — it publishes
+  no coordinates and does not pair outbreak references with districts — and serves as a check
+  that the SVA tables are neither incomplete nor stale. The SVA states no licence, so the chart
+  carries "the terms of the source apply"; ADIS is CC BY 4.0.
 
 ## v0.5.0 — 2026-12-20
 

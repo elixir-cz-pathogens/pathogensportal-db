@@ -74,6 +74,11 @@ genomics_overview:       { source: ena, metric: sequences, unit: count, grain: c
 genomics_lineages:       { source: nextstrain, metric: sequences, unit: count, grain: cumulative, region: CZ }
 genomics_amr:            { source: [ncbi-pathogen-detection, ena], metric: sequences, unit: count, grain: cumulative, region: CZ }
 
+# Animal diseases (compute_outbreaks.py). One record = one outbreak or one
+# finding in wild birds, placed at the centroid of its municipality; `grain:
+# outbreak` because it is neither a time series nor a regional aggregate.
+outbreak_map:            { source: [svs-outbreaks, eu-adis], metric: outbreaks, unit: count, grain: outbreak, region: NUTS3 }
+
 isin_top_diseases:       { source: uzis-isin, metric: cases, unit: count, grain: year, region: CZ, series_code: icd10 }
 isin_monthly_trend:      { source: uzis-isin, metric: cases, unit: count, grain: month, region: CZ, series_code: icd10 }
 isin_age_groups:         { source: uzis-isin, metric: cases, unit: count, grain: age_group, region: CZ }

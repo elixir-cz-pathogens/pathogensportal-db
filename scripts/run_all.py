@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from scrapers import (mzcr_covid, ecdc_covid, ecdc_erviss, ecdc_erviss_snapshots, ecdc_respicast,
                       ena_czech, ncbi_pathogen, nextstrain_czech,
                       szu_influenza, szu_weekly, uzis_esurveillance, uzis_isin, uzis_isin_weekly, uzis_registries,
-                      csu_population,
+                      csu_population, eu_adis, svs_outbreaks,
                       who_flu)
 from snapshot import snapshot
 import last_checked
@@ -67,6 +67,12 @@ def run() -> int:
         # výpadku zůstane u posledního stavu.
         ("ÚZIS e-surveillance (denní)", uzis_esurveillance.download, DATA_ROOT / "uzis_esurv",
          ("uzis-esurveillance",)),
+        # Ohniska nákaz zvířat. Tabulky SVS jsou HTML stránky, ne datová sada —
+        # tvar se mezi roky mění bez ohlášení. Přehledy EU ADIS slouží jen jako
+        # kontrola počtů vedle nich. Stojí na nich jediný panel
+        # (compute_outbreaks.py), který při výpadku zůstane u posledního stavu.
+        ("SVS ohniska nákaz zvířat", svs_outbreaks.download, DATA_ROOT / "svs", ("svs-outbreaks",)),
+        ("EU ADIS přehledy", eu_adis.download, DATA_ROOT / "adis", ("eu-adis",)),
     ]
     side_labels = {label for label, *_ in side_jobs}
 

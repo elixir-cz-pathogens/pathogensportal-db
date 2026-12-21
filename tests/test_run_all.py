@@ -14,7 +14,7 @@ import run_all  # noqa: E402
 SCRAPERS = ("mzcr_covid", "ecdc_covid", "ecdc_erviss", "ecdc_erviss_snapshots", "ecdc_respicast",
             "ena_czech", "ncbi_pathogen", "nextstrain_czech", "szu_influenza", "szu_weekly",
             "uzis_esurveillance", "uzis_isin", "uzis_isin_weekly", "uzis_registries", "csu_population",
-            "who_flu")
+            "svs_outbreaks", "eu_adis", "who_flu")
 
 
 @pytest.fixture
@@ -51,7 +51,7 @@ def test_all_sources_ok_returns_zero(offline):
 
 
 @pytest.mark.parametrize("scraper", ["ena_czech", "nextstrain_czech", "ncbi_pathogen", "uzis_isin_weekly",
-                                     "uzis_esurveillance"])
+                                     "uzis_esurveillance", "svs_outbreaks", "eu_adis"])
 def test_side_source_outage_does_not_stop_the_pipeline(offline, scraper):
     offline.setattr(getattr(run_all, scraper), "download", _fail)
     assert run_all.run() == 0

@@ -89,6 +89,9 @@ flu_types:
 genomics_overview:
   cs: "Genomická data z Česka — veřejné sekvenční záznamy v archivu ENA"
   en: "Genomic data from Czechia — public sequence records in the ENA archive"
+outbreak_map:
+  cs: "Ohniska ptačí chřipky a Newcastleské choroby v ČR"
+  en: "Avian influenza and Newcastle disease outbreaks in Czechia"
 genomics_lineages:
   cs: "České kmeny ve veřejných stromech příbuznosti Nextstrain"
   en: "Czech strains in the public Nextstrain phylogenetic trees"

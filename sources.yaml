@@ -367,6 +367,33 @@
   discovery:
     http_head: "https://data.nextstrain.org/seasonal-flu_h3n2_ha_2y.json"
 
+- id: svs-outbreaks
+  publisher: "Státní veterinární správa"
+  landing: "https://svs.gov.cz/zdravi-zvirat/ptaci-chripka-influenza-drubeze/ptaci-chripka-v-cr/"
+  licence:
+    # Stránky ani tabulky licenci neuvádějí a datová sada není v NKOD. Dotaz na
+    # podmínky převzetí je položen; do odpovědi zůstává `open` nenastavené, tedy
+    # omezený zdroj (ověřeno 21. 12. 2026).
+    name: "neuvedena"
+    url: "https://svs.gov.cz/zdravi-zvirat/ptaci-chripka-influenza-drubeze/ptaci-chripka-v-cr/"
+  files: ["svs/svs_hpai.html", "svs/svs_nd.html", "svs/svs_stav.json"]
+  discovery:
+    http_head: "https://svs.gov.cz/zdravi-zvirat/ptaci-chripka-influenza-drubeze/ptaci-chripka-v-cr/"
+
+- id: eu-adis
+  publisher: "Evropská komise, DG SANTE"
+  landing: "https://food.ec.europa.eu/animals/animal-diseases/animal-disease-information-system-adis_en"
+  licence:
+    name: "CC BY 4.0"
+    url: "https://commission.europa.eu/legal-notice_en"
+    open: true
+    # Právní doložka Komise: obsah vlastněný EU je pod CC BY 4.0, „reuse is
+    # allowed, provided appropriate credit is given and changes are indicated“.
+    # Samotná PDF vlastní doložku nenesou (ověřeno 21. 12. 2026).
+  files: ["adis/adis_year.pdf", "adis/adis_week.pdf", "adis/adis_stav.json"]
+  discovery:
+    http_head: "https://webgate.ec.europa.eu/tracesnt/adis/public/notification/outbreaks-weekly-report"
+
 - id: ncbi-pathogen-detection
   publisher: "NCBI (National Library of Medicine)"
   landing: "https://www.ncbi.nlm.nih.gov/pathogens/"
