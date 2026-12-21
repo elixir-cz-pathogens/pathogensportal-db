@@ -274,6 +274,38 @@ most of them come from the publishers as they are.
   counts is mostly a map of where more people live. The figure is the population on 31 December,
   not the mid-year population; the difference is a few tenths of a percent.
 
+### SVS — avian influenza and Newcastle disease outbreaks
+
+- **Where:** two pages of the State Veterinary Administration with per-year HTML tables of
+  outbreaks (avian influenza since 2020, Newcastle disease with a place since 2025).
+- **Scraper:** `svs_outbreaks.py` — stores the pages as they came; the tables are read by
+  `compute_outbreaks.py`, because their shape changes between years (the column "Případ č."
+  appeared in 2025, older years say "Kategorie a množství drůbeže" instead of "Typ chovu").
+- **Output:** `svs/svs_hpai.html`, `svs/svs_nd.html`, `svs/svs_stav.json`.
+- **Licence:** none stated on either page, and there is no dataset in the national open-data
+  catalogue — so `licence.open` stays unset and every chart built on it carries "the terms of
+  the source apply". Asking the SVA about the terms is still open.
+- **Good to know:** the tables carry no coordinates, only region, district and municipality, so
+  a point on the map is the centroid of its municipality (`curated/obce_cz.csv`, Eurostat GISCO
+  LAU 2021); where the municipality cannot be found the point goes to the district town and says
+  so. The date is the day of confirmation in the national reference laboratory, not of death.
+  These tables lag behind the European notification — in December 2026 the avian influenza table
+  ended in May while ADIS already reported a December outbreak.
+
+### EU ADIS — outbreak notifications
+
+- **Where:** weekly and annual public PDF reports of the Animal Disease Information System
+  (European Commission, DG SANTE), the channel the SVA itself reports to.
+- **Scraper:** `eu_adis.py`
+- **Output:** `adis/adis_year.pdf`, `adis/adis_week.pdf`, `adis/adis_stav.json`.
+- **Licence:** CC BY 4.0 (Commission legal notice; the PDFs carry no notice of their own,
+  verified 21 December 2026). The one open licence among the animal-disease sources.
+- **Good to know:** used **only to check counts and freshness** beside the SVA tables. The public
+  reports have no coordinates and no municipality, and the districts listed in a cell are a list
+  independent of the outbreak references, so a reference cannot be attributed to a district —
+  no point on the map comes from ADIS. Outbreak references are read by their own pattern because
+  a reference breaks across the end of a line and the last one in a row carries no comma.
+
 ## International context
 
 ### WHO — FluNet and FluID

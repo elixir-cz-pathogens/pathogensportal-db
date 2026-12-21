@@ -285,10 +285,10 @@ def build_overview() -> dict | None:
            "běhů a {n_sample} vzorků (záznamy označené jako patogen).",
            "The ENA archive holds {n_seq} assembled sequences, {n_run} sequencing runs and "
            "{n_sample} samples from Czech specimens (records tagged as pathogen).", required=True)
-    f.say("V evropském archivu sekvencí ENA je z českých vzorků {n_seq} sestavených sekvencí "
-          "a {n_run} sekvenačních běhů.",
-          "The European Nucleotide Archive holds {n_seq} assembled sequences and {n_run} "
-          "sequencing runs from Czech specimens.", ["totals"])
+    f.say("V evropském archivu sekvencí ENA je z českých vzorků {n_seq} sestavených sekvencí, "
+          "{n_run} sekvenačních běhů a {n_sample} vzorků.",
+          "The European Nucleotide Archive holds {n_seq} assembled sequences, {n_run} "
+          "sequencing runs and {n_sample} samples from Czech specimens.", ["totals"])
     f.fact("last_added", "meta",
            "Poslední záznam přibyl {d_last}.", "The latest record was added on {d_last}.")
     f.say("Poslední přibyl {d_last}.", "The latest was added on {d_last}.", ["last_added"],
@@ -304,8 +304,10 @@ def build_overview() -> dict | None:
     if lag:
         f.num("lag_years", q(0.5) / 365.25)
         f.fact("lag", "measurement",
-               "Od odběru po zveřejnění uplyne obvykle {lag_years} roku (medián).",
-               "The time from collection to publication is usually {lag_years} years (median).")
+               "Od odběru po zveřejnění uplyne obvykle {lag_years} roku (medián); archiv proto "
+               "popisuje minulost, ne běžící situaci.",
+               "The time from collection to publication is usually {lag_years} years (median), so the "
+               "archive describes the past, not the current situation.")
         f.say("Od odběru po zveřejnění uplyne obvykle {lag_years} roku, archiv proto popisuje "
               "minulost, ne běžící situaci.",
               "Collection to publication usually takes {lag_years} years, so the archive "
@@ -423,9 +425,10 @@ def build_lineages() -> dict | None:
            "co se z Česka do stromu dostalo.",
            "A few dozen strains cannot show how common lineages are in the population; they only "
            "show what reached the tree from Czechia.", required=True)
-    f.say("Z několika desítek kmenů nelze usuzovat na zastoupení linií v populaci.",
-          "A few dozen strains cannot show how common the lineages are in the population.",
-          ["caveat_small"])
+    f.say("Z několika desítek kmenů nelze usuzovat na zastoupení linií v populaci; ukazují jen, co se "
+          "z Česka do stromu dostalo.",
+          "A few dozen strains cannot show how common the lineages are in the population; they only show "
+          "what reached the tree from Czechia.", ["caveat_small"])
     f.fact("source", "meta",
            "Zdroj: veřejné stromy Nextstrain; počty českých kmenů počítá Pathogen Portal. "
            "Podkladová data stromů mají vlastní podmínky, proto se přebírají jen počty a odkaz.",

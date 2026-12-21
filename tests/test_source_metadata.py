@@ -341,3 +341,25 @@ def test_graf_bez_zaznamu_projde_bez_metadat(monkeypatch, capsys):
     obj = {"labels": ["a"], "datasets": []}
     assert chart_meta.attach("neznamy", obj) == obj
     assert "není v charts.yaml" in capsys.readouterr().out
+
+
+def test_caveat_nese_text_pro_ctenare_a_rozsah():
+    """Vrstva komentářů potřebuje text bez interních poznámek a vědět, ke kterým diagnózám upozornění patří."""
+    registry = [{"id": "z", "od": "2025-07", "akce": "break", "popis": "interní: řeší channel_verdict()",
+                 "dopad": "3×", "rozsah": {"diagnozy": ["Pásový opar [herpes zoster]"], "kraje": None},
+                 "pro_ctenare": "Od 7/2025 se\nhlásí i kanálem EWS.", "pro_ctenare_en": "Since 7/2025 also via EWS."}]
+    out = sm._caveats(["z"], registry)[0]
+    assert out["public"] == {"cs": "Od 7/2025 se hlásí i kanálem EWS.", "en": "Since 7/2025 also via EWS."}
+    assert out["scope"] == {"diagnoses": ["Pásový opar [herpes zoster]"], "regions": None}
+    assert out["description"] == "interní: řeší channel_verdict()", "popis pro detektor zůstává"
+
+
+def test_registr_ma_texty_pro_ctenare_bez_odkazu_na_kod():
+    """Každé upozornění má text pro čtenáře česky i anglicky a ten neodkazuje na kód ani interní postupy."""
+    import re
+    import yaml
+    for rec in yaml.safe_load(sm.METHODOLOGY_FILE.read_text(encoding="utf-8")):
+        for key in ("pro_ctenare", "pro_ctenare_en"):
+            t = rec.get(key) or ""
+            assert t.strip(), f"{rec['id']}: chybí {key}"
+            assert not re.search(r"\(\)|\.py\b|snapshot|paranoi|pipeline|baseline", t, re.I), f"{rec['id']}: {key}"
