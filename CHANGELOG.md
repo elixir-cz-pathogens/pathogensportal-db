@@ -6,6 +6,14 @@ Releases are git tags `vMAJOR.MINOR.PATCH`. The portal pins one of them as its s
 
 ## Unreleased
 
+Nothing yet.
+
+## v0.6.0 — 2026-12-22
+
+Outbreaks of animal diseases for a new portal panel, and a fingerprint of the facts behind every
+data comment so the portal can show texts written by a language model. No breaking change: new
+files and new fields only; the template comments read differently.
+
 - **Added: outbreaks of animal diseases** (no issue) — a new chart `outbreak_map.json` for the
   portal's "Animal diseases" panel: one record per outbreak of avian influenza (since 2020) or
   Newcastle disease (with a place, since 2025), placed at the centroid of its municipality.
@@ -15,6 +23,19 @@ Releases are git tags `vMAJOR.MINOR.PATCH`. The portal pins one of them as its s
   no coordinates and does not pair outbreak references with districts — and serves as a check
   that the SVA tables are neither incomplete nor stale. The SVA states no licence, so the chart
   carries "the terms of the source apply"; ADIS is CC BY 4.0.
+- **Added: fingerprint of the facts behind a comment** (no issue) — every comment block in the
+  chart files (`facts`) carries `facts.sha`: the first 16 hex characters of SHA-256 over the
+  canonical JSON of its values, facts and required facts (not the template text). The portal shows
+  a comment written by a language model only while the chart file still has exactly those facts,
+  and its job calls the model only for fingerprints it has not seen.
+- **Changed: template comments** (no issue) — weeks read as a date with the week number in
+  brackets ("2.–8. listopadu (KT 45/26)") instead of "KT 45/26" alone, which readers did not
+  understand. The templates of the respiratory overview, influenza types, holiday weeks and
+  genomics state each required caveat in full (the shortened versions were misleading in blind
+  review, December 2026); the overview comment may have up to 95 words. `methodology_changes.yaml`
+  has reader texts `pro_ctenare` / `pro_ctenare_en` for every record, without internal
+  measurements or code references; chart caveats carry them as `public` (cs/en) and, where a
+  record applies only to some diseases or regions, `scope`.
 
 ## v0.5.0 — 2026-12-20
 
