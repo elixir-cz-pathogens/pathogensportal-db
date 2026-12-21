@@ -12,6 +12,8 @@ Používá `compute_resp.py` (respirační bloky) a `compute_genomics.py` (genom
 Jen výpočet a formátování, žádné I/O.
 """
 
+import hashlib
+import json
 import re
 
 NBSP = " "
@@ -97,8 +99,9 @@ class Facts:
             raise ValueError(f"komentář odkazuje na neexistující fakta: {sorted(used - known)}")
         if set(self.required) - used:
             raise ValueError(f"komentář vynechal povinná fakta: {sorted(set(self.required) - used)}")
+        facts = {"values": self.values, "facts": self.facts, "required": self.required}
         return {
-            "facts": {"values": self.values, "facts": self.facts, "required": self.required},
+            "facts": {**facts, "sha": facts_sha(facts)},
             "comment": {
                 "origin": "template",
                 "cs": " ".join(self.fill(s["cs"], "cs") for s in self.sentences),
@@ -107,3 +110,17 @@ class Facts:
                                "facts": s["facts"]} for s in self.sentences],
             },
         }
+
+
+def facts_sha(facts: dict) -> str:
+    """
+    Otisk faktů bloku: prvních 16 znaků SHA-256 z kanonického JSON (values, facts, required).
+
+    Podle něj portál pozná, ke kterým datům patří komentář napsaný jazykovým modelem
+    (frontend/static/data/llm/comments.json v repu portálu): text modelu se ukáže, jen když
+    otisk sedí s fakty v aktuálním souboru; jinak zůstane šablona. Model se proto volá jen
+    u bloků, jejichž fakta se od minula změnila. Do otisku nepatří `sha` ani text šablony.
+    """
+    canon = {k: facts[k] for k in ("values", "facts", "required")}
+    raw = json.dumps(canon, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]

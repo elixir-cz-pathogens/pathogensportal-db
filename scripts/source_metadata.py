@@ -207,6 +207,14 @@ def _caveats(ids: list[str], registry: list[dict]) -> list[dict]:
             "description": " ".join((rec.get("popis") or "").split()),
             "impact": rec.get("dopad"),
         })
+        # Text pro čtenáře (bez interních měření a odkazů na kód) a rozsah: komu upozornění patří.
+        # Čte je vrstva komentářů (LLM i šablona); `description` zůstává pro detektor a anotace.
+        if rec.get("pro_ctenare") or rec.get("pro_ctenare_en"):
+            out[-1]["public"] = {lang: " ".join((rec.get(key) or "").split()) or None
+                                 for lang, key in (("cs", "pro_ctenare"), ("en", "pro_ctenare_en"))}
+        rozsah = rec.get("rozsah") or {}
+        if rozsah.get("diagnozy") or rozsah.get("kraje"):
+            out[-1]["scope"] = {"diagnoses": rozsah.get("diagnozy"), "regions": rozsah.get("kraje")}
     return out
 
 
